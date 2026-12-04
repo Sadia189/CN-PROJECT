@@ -1,0 +1,11 @@
+*.exe
+*.dll
+*.o
+*.d
+out/
+*.vec
+*.vci
+*.anf
+.DS_Store
+Thumbs.db
+*.tmp
