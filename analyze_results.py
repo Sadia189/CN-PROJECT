@@ -7,11 +7,53 @@ import matplotlib.pyplot as plt
 
 RESULTS_DIR = "results"
 OUT_DIR = "analysis_output"
-DEADLINE_SEC = 0.05          # Deadline D = 50 ms
-GOODPUT_WINDOW_SEC = 100.0   # Traffic window (~1-2s to 100s)
-T_CRIT_95 = 2.776445         # 95% two-tailed t-value for n=5 (df=4)
+DEADLINE_SEC = 0.05           # Deadline D = 50 ms
+GOODPUT_WINDOW_SEC = 100.0    # Traffic window (~1-2s to 100s)
+PER_NODE_OFFERED_KBPS = 40.0  # 1000B / exp(0.2s) = 40 kbps per sensor
+T_CRIT_95 = 2.776445          # 95% two-tailed t-value for n=5 (df=4)
+
+CONFIG_SENSOR_MAP = {
+    "StaticBaseline": 3,
+    "NodeCount10": 10,
+    "NodeCount20": 20,
+    "NodeCount30": 30,
+    "NodeCount40": 40,
+    "NodeCount50": 50,
+    "Mobility1mps": 10,
+    "Mobility2mps": 10,
+    "Mobility3mps": 10,
+}
 
 os.makedirs(OUT_DIR, exist_ok=True)
+
+
+def parse_vec_delays(vec_filepath):
+    """Extract all delivered end-to-end delays (in ms) from sink vector in .vec file."""
+    if not vec_filepath or not os.path.exists(vec_filepath):
+        return []
+
+    target_vec_ids = set()
+    delays_ms = []
+
+    with open(vec_filepath, "r", encoding="utf-8", errors="ignore") as f:
+        for line in f:
+            parts = line.strip().split()
+            if not parts:
+                continue
+
+            if parts[0] == "vector" and len(parts) >= 4:
+                vec_id = parts[1]
+                if "endToEndDelay" in line and "sink" in line:
+                    target_vec_ids.add(vec_id)
+            elif len(parts) >= 4 and parts[0] in target_vec_ids:
+                try:
+                    val_sec = float(parts[3])
+                    if np.isfinite(val_sec) and val_sec >= 0.0:
+                        delays_ms.append(val_sec * 1000.0)
+                except ValueError:
+                    pass
+
+    return delays_ms
 
 
 def parse_sca_file(filepath):
@@ -40,9 +82,9 @@ def parse_sca_file(filepath):
                 meta["run_number"] = int(s.split("attr runnumber ", 1)[1].strip())
             elif s.startswith("attr seedset "):
                 meta["seedset"] = int(s.split("attr seedset ", 1)[1].strip())
-            elif s.startswith("config *.numSensors "):
+            elif s.startswith("par MobileSensorSwarm numSensors "):
                 try:
-                    meta["num_sensors"] = int(s.split("config *.numSensors ", 1)[1].strip())
+                    meta["num_sensors"] = int(s.split("par MobileSensorSwarm numSensors ", 1)[1].strip())
                 except ValueError:
                     pass
             elif re.match(r"^scalar MobileSensorSwarm\.sensor\[\d+\]\.app\[0\] packetSent:count\s+", s):
@@ -63,15 +105,36 @@ def parse_sca_file(filepath):
                 delay_max = float(s.split()[-1])
                 in_delay_stat = False
 
-    if meta["num_sensors"] == 0 and meta["config"] == "StaticBaseline":
-        meta["num_sensors"] = 3
+    # Fallback if 'par MobileSensorSwarm numSensors' was not recorded
+    if meta["num_sensors"] <= 0:
+        if meta["config"] in CONFIG_SENSOR_MAP:
+            meta["num_sensors"] = CONFIG_SENSOR_MAP[meta["config"]]
+        else:
+            m = re.match(r"^NodeCount(\d+)$", meta["config"])
+            if m:
+                meta["num_sensors"] = int(m.group(1))
 
     pdr = (rcvd_pkts / sent_pkts * 100.0) if sent_pkts > 0 else 0.0
     non_delivery = ((sent_pkts - rcvd_pkts) / sent_pkts * 100.0) if sent_pkts > 0 else 0.0
     goodput_kbps = (8.0 * rcvd_bytes) / GOODPUT_WINDOW_SEC / 1000.0
+    offered_load_kbps = PER_NODE_OFFERED_KBPS * meta["num_sensors"]
+    goodput_eff_pct = (goodput_kbps / offered_load_kbps * 100.0) if offered_load_kbps > 0 else 0.0
 
-    # Empirical p_D for D = 50 ms (delivered packets reach sink within <1 ms on active link)
-    p_deadline = (rcvd_pkts / sent_pkts) if sent_pkts > 0 else 0.0
+    vec_path = os.path.splitext(filepath)[0] + ".vec"
+    delays_ms = parse_vec_delays(vec_path)
+
+    if delays_ms:
+        p95, p99 = np.percentile(delays_ms, [95, 99])
+        p95_ms = round(float(p95), 4)
+        p99_ms = round(float(p99), 4)
+        n_within_deadline = sum(1 for d in delays_ms if d <= DEADLINE_SEC * 1000.0)
+        p_deadline = (n_within_deadline / sent_pkts) if sent_pkts > 0 else 0.0
+        pctl_source = "vec"
+    else:
+        p95_ms = np.nan
+        p99_ms = np.nan
+        p_deadline = (rcvd_pkts / sent_pkts) if sent_pkts > 0 else 0.0
+        pctl_source = "missing"
 
     return {
         **meta,
@@ -79,12 +142,17 @@ def parse_sca_file(filepath):
         "N_r_rcvd": rcvd_pkts,
         "PDR_pct": round(pdr, 3),
         "NonDelivery_pct": round(non_delivery, 3),
+        "Offered_load_kbps": round(offered_load_kbps, 3),
         "Goodput_kbps": round(goodput_kbps, 3),
+        "Goodput_efficiency_pct": round(goodput_eff_pct, 2),
         "Delay_mean_ms": round(delay_mean * 1000.0, 4) if delay_mean is not None else 0.0,
+        "Delay_p95_ms": p95_ms,
+        "Delay_p99_ms": p99_ms,
         "Delay_stddev_ms": round(delay_stddev * 1000.0, 4) if delay_stddev is not None else 0.0,
         "Delay_min_ms": round(delay_min * 1000.0, 4) if delay_min is not None else 0.0,
         "Delay_max_ms": round(delay_max * 1000.0, 4) if delay_max is not None else 0.0,
         f"p_D_le_{int(DEADLINE_SEC*1000)}ms": round(p_deadline, 5),
+        "Pctl_source": pctl_source,
     }
 
 
@@ -95,14 +163,21 @@ def main():
         return
 
     df = pd.DataFrame([parse_sca_file(fp) for fp in sca_files])
-    df.to_csv(os.path.join(OUT_DIR, "all_runs_metrics.csv"), index=False)
 
     order = [
         "StaticBaseline", "NodeCount10", "NodeCount20", "NodeCount30",
         "NodeCount40", "NodeCount50", "Mobility1mps", "Mobility2mps", "Mobility3mps"
     ]
+    df["order_key"] = df["config"].apply(lambda x: order.index(x) if x in order else 999)
+    df = df.sort_values(["order_key", "run_number"]).drop(columns=["order_key"]).reset_index(drop=True)
+    df.to_csv(os.path.join(OUT_DIR, "all_runs_metrics.csv"), index=False)
+
     p_col = f"p_D_le_{int(DEADLINE_SEC*1000)}ms"
-    metric_cols = ["N_g_sent", "N_r_rcvd", "PDR_pct", "NonDelivery_pct", "Goodput_kbps", "Delay_mean_ms", p_col]
+    metric_cols = [
+        "num_sensors", "N_g_sent", "N_r_rcvd", "PDR_pct", "NonDelivery_pct",
+        "Offered_load_kbps", "Goodput_kbps", "Goodput_efficiency_pct",
+        "Delay_mean_ms", "Delay_p95_ms", "Delay_p99_ms", "Delay_max_ms", p_col
+    ]
 
     summary = df.groupby("config", as_index=False)[metric_cols].agg(["mean", "std"])
     summary.columns = ["_".join([c for c in col if c]).strip("_") for col in summary.columns.values]
@@ -128,7 +203,7 @@ def main():
     ax_l.set_ylabel("Mean Delay (ms)", color="#1f77b4")
     ax_l.tick_params(axis="y", labelcolor="#1f77b4")
     ax_l.set_xticks([10, 20, 30, 40, 50])
-    ax_l.set_ylim(0, 0.58)
+    ax_l.set_ylim(0, max(0.58, (nc["Delay_mean_ms_mean"] + nc["Delay_mean_ms_ci95"]).max() * 1.15))
     ax_l.set_title("Node Count: Delay & Goodput", fontweight="bold")
     ax_l.grid(True, linestyle="--", alpha=0.35)
 
@@ -137,7 +212,7 @@ def main():
                        marker="s", linestyle="--", linewidth=2, capsize=4, color="#2ca02c", label="Goodput (kbps)")
     ax_r.set_ylabel("Goodput (kbps)", color="#2ca02c")
     ax_r.tick_params(axis="y", labelcolor="#2ca02c")
-    ax_r.set_ylim(0, 2250)
+    ax_r.set_ylim(0, max(2250, (nc["Goodput_kbps_mean"] + nc["Goodput_kbps_ci95"]).max() * 1.15))
     ax_l.legend([l1, l2], [l1.get_label(), l2.get_label()], loc="upper left", fontsize=8.5)
 
     comp_ids = ["NodeCount10", "Mobility1mps", "Mobility2mps", "Mobility3mps"]
