@@ -1,0 +1,11 @@
+out/
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.a
+*.vec
+*.sca
+*.vci
+.vscode/
