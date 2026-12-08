@@ -1,8 +1,8 @@
 version 3
-run Mobility3mps-3-20261204-09:12:01-12508
+run Mobility3mps-3-20261206-23:21:25-24512
 attr configname Mobility3mps
-attr datetime 20261204-09:12:01
-attr datetimef 20261204-091201
+attr datetime 20261206-23:21:25
+attr datetimef 20261206-232125
 attr experiment Mobility3mps
 attr inifile omnetpp.ini
 attr iterationvars ""
@@ -10,12 +10,13 @@ attr iterationvarsd ""
 attr iterationvarsf ""
 attr measurement ""
 attr network MobileSensorSwarm
-attr processid 12508
+attr processid 24512
 attr repetition 3
 attr replication #3
 attr resultdir results
 attr runnumber 3
 attr seedset 3
+config **.sameTransmissionStartTimeCheck "\"ignore\""
 config extends Mobility1mps
 config *.sensor[*].mobility.speed 3mps
 config *.head.mobility.speed 3mps
@@ -66,6 +67,7 @@ config *.head.wlan[0].radio.transmitter.power 20mW
 config *.head.wlan[1].radio.transmitter.power 0.35mW
 config *.sink.wlan[0].radio.transmitter.power 0.35mW
 config *.head.wlan[1].mac.dcf.channelAccess.pendingQueue.packetCapacity 100
+config *.radioMedium*.sameTransmissionStartTimeCheck "\"ignore\""
 config *.sensor[*].mobility.typename StationaryMobility
 config *.sensor[*].mobility.initFromDisplayString false
 config *.sensor[*].mobility.initialX "100m + 5m * (ancestorIndex(1) % 5)"
@@ -92,9 +94,9 @@ config *.sink.app[0].localPort 5000
 config *.sink.app[0].startTime 0s
 config *.sink.app[0].stopTime 120s
 config **.scalar-recording true
-config *.sink.app[0].endToEndDelay.vector-recording true
-config *.sink.app[0].packetReceived.vector-recording true
-config *.head.wlan[1].mac.dcf.channelAccess.pendingQueue.queueLength.vector-recording true
+config *.sink.app[0].endToEndDelay:vector.vector-recording true
+config *.sink.app[0].packetReceived:vector.vector-recording true
+config *.head.wlan[1].mac.dcf.channelAccess.pendingQueue.queueLength:vector.vector-recording true
 config **.vector-recording false
 
 par MobileSensorSwarm.configurator typename "\"inet.networklayer.configurator.ipv4.Ipv4NetworkConfigurator\""
@@ -183,7 +185,7 @@ par MobileSensorSwarm.radioMedium1 listeningFilter false
 par MobileSensorSwarm.radioMedium1 macAddressFilter false
 par MobileSensorSwarm.radioMedium1 recordTransmissionLog false
 par MobileSensorSwarm.radioMedium1 recordReceptionLog false
-par MobileSensorSwarm.radioMedium1 sameTransmissionStartTimeCheck "\"error\""
+par MobileSensorSwarm.radioMedium1 sameTransmissionStartTimeCheck "\"ignore\""
 attr enum ignore,warning,error
 scalar MobileSensorSwarm.radioMedium1 "transmission count" 10154
 scalar MobileSensorSwarm.radioMedium1 "signal send count" 101540
@@ -267,7 +269,7 @@ par MobileSensorSwarm.radioMedium2 listeningFilter false
 par MobileSensorSwarm.radioMedium2 macAddressFilter false
 par MobileSensorSwarm.radioMedium2 recordTransmissionLog false
 par MobileSensorSwarm.radioMedium2 recordReceptionLog false
-par MobileSensorSwarm.radioMedium2 sameTransmissionStartTimeCheck "\"error\""
+par MobileSensorSwarm.radioMedium2 sameTransmissionStartTimeCheck "\"ignore\""
 attr enum ignore,warning,error
 scalar MobileSensorSwarm.radioMedium2 "transmission count" 12800
 scalar MobileSensorSwarm.radioMedium2 "signal send count" 12800

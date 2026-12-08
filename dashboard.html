@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MobileSensorSwarm — CSE-3634 Performance Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #162033;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+    }
+    .header h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.01em; }
+    .header p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .badge {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--blue);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-weight: 600;
+    }
+    .badge.green {
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--green);
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+    .upload-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .btn {
+      cursor: pointer;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+    .btn:hover { background: #1d4ed8; }
+    .upload-note { font-size: 0.75rem; color: var(--muted); }
+
+    /* KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .val { font-size: 1.65rem; font-weight: 700; margin: 6px 0 4px; }
+    .kpi .sub { font-size: 0.8rem; color: var(--muted); }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .card h2 { font-size: 1.02rem; font-weight: 700; }
+    .legend { display: flex; gap: 12px; font-size: 0.78rem; color: var(--muted); flex-wrap: wrap; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+    svg { width: 100%; height: auto; display: block; }
+
+    /* Filter Tabs & Table */
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab {
+      cursor: pointer;
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .tab.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--blue);
+      border-color: var(--blue);
+    }
+    .table-wrap { overflow-x: auto; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.03em; background: var(--panel-2); }
+    tr:hover td { background: rgba(255, 255, 255, 0.03); }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+    .pill.ok { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+    .pill.warn { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+    .pill.bad { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+
+    /* Viva Notes */
+    .notes {
+      margin-top: 20px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--blue);
+      border-radius: 12px;
+      padding: 16px 20px;
+    }
+    .notes h3 { font-size: 0.96rem; margin-bottom: 8px; color: var(--blue); }
+    .notes ul { padding-left: 18px; color: #cbd5e1; font-size: 0.88rem; }
+    .notes li { margin-bottom: 6px; }
+    .footer { text-align: center; color: var(--muted); font-size: 0.78rem; margin-top: 20px; }
+
+    @media (max-width: 600px) {
+      .charts-grid { grid-template-columns: 1fr; }
+      body { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <div>
+        <h1>MobileSensorSwarm — Delay & Reliability Dashboard</h1>
+        <p>CSE-3634 (Computer Networks Lab, IIUC) &bull; Team: <strong>The Five Nodes</strong> &bull; Inspired by Azuaje &amp; Aguiar (IEEE OJCOMS, 2024)</p>
+        <div class="badges">
+          <span class="badge">OMNeT++ 6.4.0 + INET 4.7.0</span>
+          <span class="badge">IEEE 802.11g (6 Mbps)</span>
+          <span class="badge green">45 Runs (9 Configs &times; 5 Seeds)</span>
+          <span class="badge green">Exact .vec Percentiles (p95 / p99)</span>
+        </div>
+      </div>
+      <div class="upload-wrap">
+        <label class="btn" for="csvInput">Load summary_by_config.csv</label>
+        <input type="file" id="csvInput" accept=".csv" style="display:none" />
+        <span class="upload-note" id="dataStatus">Showing preloaded 45-run exact data</span>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="label">Static Reliability (10–50 Nodes)</div>
+        <div class="val" style="color: var(--green);">100.0%</div>
+        <div class="sub">Goodput Eff. 98.5%–99.0% &bull; p<sub>D</sub> &approx; 1.000</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Static Tail Delay (50 Nodes)</div>
+        <div class="val" style="color: var(--blue);">8.46 ms</div>
+        <div class="sub">Mean: 3.49 ms &bull; p95: 5.70 ms &bull; Well under 50 ms</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Peak Mobility Tail (p99 @ 3 m/s)</div>
+        <div class="val" style="color: var(--red);">3,677.2 ms</div>
+        <div class="sub">Mean is only 141.0 ms (26&times; tail jump)</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Deadline-Success Drop (D = 50 ms)</div>
+        <div class="val" style="color: var(--amber);">0.518 – 0.718</div>
+        <div class="sub">Mobility causes both non-delivery &amp; late arrivals</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="card">
+        <div class="card-head">
+          <h2>1. Node Count Scaling (10–50 Sensors): Delay Tail</h2>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--blue)"></i>Mean (ms)</span>
+            <span><i class="dot" style="background:var(--amber)"></i>p95 (ms)</span>
+            <span><i class="dot" style="background:var(--red)"></i>p99 (ms)</span>
+          </div>
+        </div>
+        <svg id="nodeChart" viewBox="0 0 540 270"></svg>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>2. Static vs. Mobility (10 Sensors): PDR vs. p<sub>D</sub> (50 ms)</h2>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--blue)"></i>PDR (%)</span>
+            <span><i class="dot" style="background:var(--green)"></i>Deadline-Success p<sub>D</sub> (%)</span>
+          </div>
+        </div>
+        <svg id="mobChart" viewBox="0 0 540 270"></svg>
+      </div>
+    </div>
+
+    <!-- Table Card -->
+    <div class="card">
+      <div class="card-head">
+        <h2>3. Complete Experiment Summary (5-Seed Mean)</h2>
+        <div class="tabs">
+          <button class="tab active" data-filter="all">All (9)</button>
+          <button class="tab" data-filter="static">Static &amp; Node Count (6)</button>
+          <button class="tab" data-filter="mobility">Static 10 vs. Mobility (4)</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Configuration</th>
+              <th>Sensors</th>
+              <th>Offered (kbps)</th>
+              <th>Goodput Eff. (%)</th>
+              <th>PDR (%)</th>
+              <th>Mean Delay (ms)</th>
+              <th>p95 (ms)</th>
+              <th>p99 (ms)</th>
+              <th>p<sub>D</sub> (&le;50 ms)</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Viva Highlights -->
+    <div class="notes">
+      <h3>Key Findings for Report &amp; Viva Defense</h3>
+      <ul>
+        <li><strong>Non-Saturated Static Scaling:</strong> From 10 to 50 sensors, IEEE 802.11g (6 Mbps) sustains 100% PDR and 98.5%–99.0% goodput efficiency, while channel contention steadily increases p99 delay from 4.40 ms to 8.46 ms.</li>
+        <li><strong>Mean Delay Hides Tail Risk (Base Paper Core Insight):</strong> At 2 m/s mobility, mean delay is 66.13 ms and p95 is 4.19 ms, yet p99 surges to <strong>2,835.03 ms (2.84 s)</strong>. At 3 m/s, p95 reaches 901.68 ms and p99 hits <strong>3,677.23 ms (3.68 s)</strong> due to head-sink buffer accumulation during ON/OFF outages.</li>
+        <li><strong>Late Arrivals vs. Non-Delivery:</strong> Because buffered packets arrive after reconnection with delays &gt; 50 ms, deadline-success probability <strong>p<sub>D</sub></strong> drops below PDR at 2 m/s (0.718 vs. 74.0%) and 3 m/s (0.629 vs. 67.2%).</li>
+      </ul>
+    </div>
+
+    <div class="footer">
+      Offline Demo Dashboard &bull; Team: The Five Nodes (Sadia Zannat, Shakila Jahan Saima, Rehab Binte Alamgir, Ramisa Tabassum, Nafija Rahman)
+    </div>
+  </div>
+
+  <script>
+    // Preloaded exact 45-run summary data (Pctl_source: vec)
+    let DATA = [
+      { config: "StaticBaseline", sensors: 3,  offered: 120,  eff: 98.492, pdr: 100.00, mean: 2.9197,   p95: 2.9003,   p99: 3.7862,    pD: 1.000000 },
+      { config: "NodeCount10",    sensors: 10, offered: 400,  eff: 98.664, pdr: 100.00, mean: 2.9742,   p95: 3.5631,   p99: 4.4035,    pD: 1.000000 },
+      { config: "NodeCount20",    sensors: 20, offered: 800,  eff: 99.030, pdr: 100.00, mean: 3.0591,   p95: 4.1207,   p99: 5.0125,    pD: 1.000000 },
+      { config: "NodeCount30",    sensors: 30, offered: 1200, eff: 98.854, pdr: 100.00, mean: 3.1704,   p95: 4.4035,   p99: 5.9570,    pD: 1.000000 },
+      { config: "NodeCount40",    sensors: 40, offered: 1600, eff: 98.938, pdr: 100.00, mean: 3.3181,   p95: 4.9538,   p99: 7.2717,    pD: 0.999990 },
+      { config: "NodeCount50",    sensors: 50, offered: 2000, eff: 98.506, pdr: 100.00, mean: 3.4864,   p95: 5.7014,   p99: 8.4638,    pD: 1.000000 },
+      { config: "Mobility1mps",   sensors: 10, offered: 400,  eff: 51.060, pdr: 51.82,  mean: 2.9735,   p95: 3.5418,   p99: 4.3942,    pD: 0.518224 },
+      { config: "Mobility2mps",   sensors: 10, offered: 400,  eff: 73.440, pdr: 74.01,  mean: 66.1282,  p95: 4.1875,   p99: 2835.0313, pD: 0.718478 },
+      { config: "Mobility3mps",   sensors: 10, offered: 400,  eff: 66.892, pdr: 67.21,  mean: 140.9530, p95: 901.6841, p99: 3677.2336, pD: 0.628804 }
+    ];
+
+    let currentFilter = "all";
+
+    function fmt(n, d = 2) {
+      return Number.isFinite(n) ? n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }) : "—";
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("tableBody");
+      const rows = DATA.filter(r => {
+        if (currentFilter === "static") return r.config === "StaticBaseline" || r.config.startsWith("NodeCount");
+        if (currentFilter === "mobility") return r.config === "NodeCount10" || r.config.startsWith("Mobility");
+        return true;
+      });
+
+      tbody.innerHTML = rows.map(r => {
+        const pdCls = r.pD >= 0.99 ? "ok" : (r.pD >= 0.70 ? "warn" : "bad");
+        const p99Style = r.p99 > 50 ? 'style="color:var(--red);font-weight:700;"' : "";
+        return `
+          <tr>
+            <td><strong>${r.config}</strong></td>
+            <td>${r.sensors}</td>
+            <td>${fmt(r.offered, 0)}</td>
+            <td>${fmt(r.eff, 2)}%</td>
+            <td>${fmt(r.pdr, 2)}%</td>
+            <td>${fmt(r.mean, 2)}</td>
+            <td>${fmt(r.p95, 2)}</td>
+            <td ${p99Style}>${fmt(r.p99, 2)}</td>
+            <td><span class="pill ${pdCls}">${fmt(r.pD, 3)}</span></td>
+          </tr>`;
+      }).join("");
+    }
+
+    function renderNodeChart() {
+      const svg = document.getElementById("nodeChart");
+      const nc = DATA.filter(d => d.config.startsWith("NodeCount")).sort((a, b) => a.sensors - b.sensors);
+      const W = 540, H = 270, pad = { l: 48, r: 20, t: 20, b: 38 };
+      const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+      const maxY = Math.max(10, Math.ceil(Math.max(...nc.map(d => d.p99)) * 1.15));
+
+      const xPos = i => pad.l + (nc.length > 1 ? (i / (nc.length - 1)) * plotW : plotW / 2);
+      const yPos = v => pad.t + plotH - (v / maxY) * plotH;
+
+      let html = "";
+      for (let g = 0; g <= 5; g++) {
+        const val = (maxY / 5) * g;
+        const y = yPos(val);
+        html += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="#334155" stroke-dasharray="3,3" />`;
+        html += `<text x="${pad.l - 8}" y="${y + 4}" fill="#94a3b8" font-size="11" text-anchor="end">${val.toFixed(1)}</text>`;
+      }
+
+      const series = [
+        { key: "mean", color: "#38bdf8" },
+        { key: "p95",  color: "#fbbf24" },
+        { key: "p99",  color: "#f87171" }
+      ];
+
+      series.forEach(s => {
+        const pts = nc.map((d, i) => `${xPos(i)},${yPos(d[s.key])}`).join(" ");
+        html += `<polyline fill="none" stroke="${s.color}" stroke-width="2.6" points="${pts}" />`;
+        nc.forEach((d, i) => {
+          const cx = xPos(i), cy = yPos(d[s.key]);
+          html += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${s.color}" stroke="#0f172a" stroke-width="1.5">
+            <title>${d.config} ${s.key}: ${d[s.key].toFixed(2)} ms</title>
+          </circle>`;
+        });
+      });
+
+      nc.forEach((d, i) => {
+        html += `<text x="${xPos(i)}" y="${H - 12}" fill="#cbd5e1" font-size="11.5" text-anchor="middle">${d.sensors} nodes</text>`;
+      });
+      html += `<text x="14" y="${H / 2}" fill="#94a3b8" font-size="11" text-anchor="middle" transform="rotate(-90 14 ${H / 2})">Delay (ms)</text>`;
+      svg.innerHTML = html;
+    }
+
+    function renderMobChart() {
+      const svg = document.getElementById("mobChart");
+      const order = ["NodeCount10", "Mobility1mps", "Mobility2mps", "Mobility3mps"];
+      const labels = ["Static (0 m/s)", "Mobile (1 m/s)", "Mobile (2 m/s)", "Mobile (3 m/s)"];
+      const items = order.map(k => DATA.find(d => d.config === k)).filter(Boolean);
+
+      const W = 540, H = 270, pad = { l: 48, r: 20, t: 24, b: 38 };
+      const plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+      const yPos = v => pad.t + plotH - (v / 110) * plotH;
+
+      let html = "";
+      [0, 25, 50, 75, 100].forEach(val => {
+        const y = yPos(val);
+        html += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="#334155" stroke-dasharray="3,3" />`;
+        html += `<text x="${pad.l - 8}" y="${y + 4}" fill="#94a3b8" font-size="11" text-anchor="end">${val}%</text>`;
+      });
+
+      const grpW = plotW / items.length;
+      const barW = 30;
+
+      items.forEach((d, i) => {
+        const cx = pad.l + grpW * i + grpW / 2;
+        const pdrH = (d.pdr / 110) * plotH;
+        const pdPct = d.pD * 100;
+        const pdH = (pdPct / 110) * plotH;
+
+        // PDR bar
+        html += `<rect x="${cx - barW - 3}" y="${yPos(d.pdr)}" width="${barW}" height="${pdrH}" rx="4" fill="#38bdf8">
+          <title>${labels[i]} PDR: ${d.pdr.toFixed(2)}%</title>
+        </rect>`;
+        html += `<text x="${cx - barW / 2 - 3}" y="${yPos(d.pdr) - 6}" fill="#38bdf8" font-size="10.5" font-weight="700" text-anchor="middle">${d.pdr.toFixed(1)}%</text>`;
+
+        // p_D bar
+        html += `<rect x="${cx + 3}" y="${yPos(pdPct)}" width="${barW}" height="${pdH}" rx="4" fill="#34d399">
+          <title>${labels[i]} p_D (<=50ms): ${pdPct.toFixed(1)}%</title>
+        </rect>`;
+        html += `<text x="${cx + barW / 2 + 3}" y="${yPos(pdPct) - 6}" fill="#34d399" font-size="10.5" font-weight="700" text-anchor="middle">${pdPct.toFixed(1)}%</text>`;
+
+        html += `<text x="${cx}" y="${H - 12}" fill="#cbd5e1" font-size="11" text-anchor="middle">${labels[i]}</text>`;
+      });
+
+      html += `<text x="14" y="${H / 2}" fill="#94a3b8" font-size="11" text-anchor="middle" transform="rotate(-90 14 ${H / 2})">Percentage (%)</text>`;
+      svg.innerHTML = html;
+    }
+
+    // Filter tabs
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter;
+        renderTable();
+      });
+    });
+
+    // Optional CSV loader (works with your analysis_output/summary_by_config.csv)
+    document.getElementById("csvInput").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const lines = ev.target.result.trim().split(/\r?\n/);
+        const headers = lines[0].split(",").map(h => h.trim());
+        const idx = name => headers.indexOf(name);
+        const parsed = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].split(",");
+          if (cols.length < 5) continue;
+          const cfg = cols[idx("config")];
+          if (!cfg) continue;
+          parsed.push({
+            config: cfg.trim(),
+            sensors: parseFloat(cols[idx("num_sensors_mean")]) || 0,
+            offered: parseFloat(cols[idx("Offered_load_kbps_mean")]) || 0,
+            eff: parseFloat(cols[idx("Goodput_efficiency_pct_mean")]) || 0,
+            pdr: parseFloat(cols[idx("PDR_pct_mean")]) || 0,
+            mean: parseFloat(cols[idx("Delay_mean_ms_mean")]) || 0,
+            p95: parseFloat(cols[idx("Delay_p95_ms_mean")]) || 0,
+            p99: parseFloat(cols[idx("Delay_p99_ms_mean")]) || 0,
+            pD: parseFloat(cols[idx("p_D_le_50ms_mean")]) || 0
+          });
+        }
+        if (parsed.length) {
+          DATA = parsed;
+          document.getElementById("dataStatus").textContent = `Loaded ${file.name} (${parsed.length} configs)`;
+          renderTable();
+          renderNodeChart();
+          renderMobChart();
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    renderTable();
+    renderNodeChart();
+    renderMobChart();
+  </script>
+</body>
+</html>

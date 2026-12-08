@@ -1,8 +1,8 @@
 version 3
-run NodeCount20-4-20261204-09:32:28-21788
+run NodeCount20-4-20261206-23:06:26-16216
 attr configname NodeCount20
-attr datetime 20261204-09:32:28
-attr datetimef 20261204-093228
+attr datetime 20261206-23:06:26
+attr datetimef 20261206-230626
 attr experiment NodeCount20
 attr inifile omnetpp.ini
 attr iterationvars ""
@@ -10,7 +10,7 @@ attr iterationvarsd ""
 attr iterationvarsf ""
 attr measurement ""
 attr network MobileSensorSwarm
-attr processid 21788
+attr processid 16216
 attr repetition 4
 attr replication #4
 attr resultdir results
@@ -48,6 +48,7 @@ config *.head.wlan[0].radio.transmitter.power 20mW
 config *.head.wlan[1].radio.transmitter.power 0.35mW
 config *.sink.wlan[0].radio.transmitter.power 0.35mW
 config *.head.wlan[1].mac.dcf.channelAccess.pendingQueue.packetCapacity 100
+config *.radioMedium*.sameTransmissionStartTimeCheck "\"ignore\""
 config *.sensor[*].mobility.typename StationaryMobility
 config *.sensor[*].mobility.initFromDisplayString false
 config *.sensor[*].mobility.initialX "100m + 5m * (ancestorIndex(1) % 5)"
@@ -74,9 +75,9 @@ config *.sink.app[0].localPort 5000
 config *.sink.app[0].startTime 0s
 config *.sink.app[0].stopTime 120s
 config **.scalar-recording true
-config *.sink.app[0].endToEndDelay.vector-recording true
-config *.sink.app[0].packetReceived.vector-recording true
-config *.head.wlan[1].mac.dcf.channelAccess.pendingQueue.queueLength.vector-recording true
+config *.sink.app[0].endToEndDelay:vector.vector-recording true
+config *.sink.app[0].packetReceived:vector.vector-recording true
+config *.head.wlan[1].mac.dcf.channelAccess.pendingQueue.queueLength:vector.vector-recording true
 config **.vector-recording false
 
 par MobileSensorSwarm.configurator typename "\"inet.networklayer.configurator.ipv4.Ipv4NetworkConfigurator\""
